@@ -33,6 +33,9 @@ pub fn process_text(file_name: Option<&str>, command: &Command) -> Result<String
             Find::new(&text, search, command.case_sensitive).print_results()
         }
         CommandType::Top(qty) => TopWords::new(&text, *qty).print_results(),
+        CommandType::Filter(pattern) => {
+            Filtered::new(&text, pattern, command.case_sensitive).print_results()
+        }
         _ => todo!(),
     };
 
@@ -174,6 +177,38 @@ impl Results for TopWords {
             .map(|(idx, top_word)| format!("{}. {}: ({})", idx + 1, top_word.word, top_word.count))
             .collect::<Vec<_>>()
             .join("\n")
+    }
+}
+
+struct Filtered {
+    lines: Vec<String>,
+}
+
+impl Filtered {
+    fn new(text: &[String], pattern: &str, case_sensitive: bool) -> Self {
+        let lines = text
+            .iter()
+            .filter(|line| {
+                if case_sensitive {
+                    line.contains(pattern)
+                } else {
+                    line.to_lowercase().contains(&pattern.to_lowercase())
+                }
+            })
+            .cloned()
+            .collect();
+
+        Self { lines }
+    }
+}
+
+impl Results for Filtered {
+    fn print_results(&self) -> String {
+        if self.lines.is_empty() {
+            return "No lines matched the provided pattern".to_string();
+        }
+
+        self.lines.join("\n")
     }
 }
 
@@ -411,5 +446,95 @@ mod tests {
         let top_words = TopWords { words: Vec::new() };
 
         assert_eq!(top_words.print_results(), "");
+    }
+
+    #[test]
+    fn filtered_new_collects_matching_lines_in_original_order() {
+        let input = text(&[
+            "Rust is fast",
+            "Python is readable",
+            "Learning Rust takes practice",
+        ]);
+
+        let filtered = Filtered::new(&input, "Rust", true);
+
+        assert_eq!(filtered.lines.len(), 2);
+        assert_eq!(filtered.lines[0], "Rust is fast");
+        assert_eq!(filtered.lines[1], "Learning Rust takes practice");
+    }
+
+    #[test]
+    fn filtered_new_excludes_non_matching_lines() {
+        let input = text(&["alpha", "beta", "gamma"]);
+
+        let filtered = Filtered::new(&input, "ta", true);
+
+        assert_eq!(filtered.lines.len(), 1);
+        assert_eq!(filtered.lines[0], "beta");
+    }
+
+    #[test]
+    fn filtered_new_returns_empty_results_when_pattern_is_not_found() {
+        let input = text(&["alpha", "beta", "gamma"]);
+
+        let filtered = Filtered::new(&input, "delta", true);
+
+        assert!(filtered.lines.is_empty());
+    }
+
+    #[test]
+    fn filtered_new_matches_case_sensitively() {
+        let input = text(&["Rust", "rust", "RUST"]);
+
+        let filtered = Filtered::new(&input, "Rust", true);
+
+        assert_eq!(filtered.lines.len(), 1);
+        assert_eq!(filtered.lines[0], "Rust");
+    }
+
+    #[test]
+    fn filtered_new_matches_case_insensitively_when_case_sensitive_is_false() {
+        let input = text(&["Rust", "rust", "RUST"]);
+
+        let filtered = Filtered::new(&input, "rust", false);
+
+        assert_eq!(filtered.lines.len(), 3);
+        assert_eq!(filtered.lines[0], "Rust");
+        assert_eq!(filtered.lines[1], "rust");
+        assert_eq!(filtered.lines[2], "RUST");
+    }
+
+    #[test]
+    fn filtered_print_results_formats_matching_lines() {
+        let filtered = Filtered {
+            lines: vec![
+                "Rust is fast".to_string(),
+                "Learning Rust takes practice".to_string(),
+            ],
+        };
+
+        assert_eq!(
+            filtered.print_results(),
+            "Rust is fast\nLearning Rust takes practice"
+        );
+    }
+
+    #[test]
+    fn filtered_print_results_formats_single_match_without_trailing_newline() {
+        let filtered = Filtered {
+            lines: vec!["only match".to_string()],
+        };
+
+        assert_eq!(filtered.print_results(), "only match");
+    }
+
+    #[test]
+    fn filtered_print_results_returns_no_matches_message_for_no_matches() {
+        let filtered = Filtered { lines: Vec::new() };
+
+        assert_eq!(
+            filtered.print_results(),
+            "No lines matched the provided pattern"
+        );
     }
 }
