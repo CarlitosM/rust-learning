@@ -1,7 +1,7 @@
 use crate::commands::{Command, CommandType};
 use crate::error::ProcessError;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::read_to_string;
 use std::io::{self, BufRead};
 
@@ -32,6 +32,7 @@ pub fn process_text(file_name: Option<&str>, command: &Command) -> Result<String
         CommandType::Find(search) => {
             Find::new(&text, search, command.case_sensitive).print_results()
         }
+        CommandType::Top(qty) => TopWords::new(&text, *qty).print_results(),
         _ => todo!(),
     };
 
@@ -120,6 +121,57 @@ impl Results for Find {
         self.lines
             .iter()
             .map(|line| format!("Line {}: {}", line.line_number, line.line))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+#[derive(Debug)]
+struct TopWord {
+    word: String,
+    count: usize,
+}
+
+#[derive(Debug)]
+struct TopWords {
+    words: Vec<TopWord>,
+}
+
+impl TopWords {
+    fn new(text: &[String], qty: usize) -> Self {
+        let mut words = HashMap::new();
+
+        for line in text {
+            for word in line.split_whitespace() {
+                let key = word
+                    .trim_matches(|c: char| c.is_ascii_punctuation())
+                    .to_lowercase();
+
+                *words.entry(key).or_default() += 1;
+            }
+        }
+
+        let mut words: Vec<_> = words
+            .into_iter()
+            .map(|(word, count)| TopWord {
+                word: word.clone(),
+                count,
+            })
+            .collect();
+
+        words.sort_by_key(|b| std::cmp::Reverse(b.count));
+        words.truncate(qty);
+
+        Self { words }
+    }
+}
+
+impl Results for TopWords {
+    fn print_results(&self) -> String {
+        self.words
+            .iter()
+            .enumerate()
+            .map(|(idx, top_word)| format!("{}. {}: ({})", idx + 1, top_word.word, top_word.count))
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -273,5 +325,91 @@ mod tests {
         let find = Find { lines: Vec::new() };
 
         assert_eq!(find.print_results(), "");
+    }
+
+    #[test]
+    fn top_words_new_counts_words_case_insensitively_and_ignores_punctuation() {
+        let input = text(&[
+            "Rust, rust! RUST. rust:",
+            "safe? safe; safe",
+            "fast; fast",
+            "reliable",
+        ]);
+
+        let top_words = TopWords::new(&input, 4);
+
+        assert_eq!(top_words.words.len(), 4);
+        assert_eq!(top_words.words[0].word, "rust");
+        assert_eq!(top_words.words[0].count, 4);
+        assert_eq!(top_words.words[1].word, "safe");
+        assert_eq!(top_words.words[1].count, 3);
+        assert_eq!(top_words.words[2].word, "fast");
+        assert_eq!(top_words.words[2].count, 2);
+        assert_eq!(top_words.words[3].word, "reliable");
+        assert_eq!(top_words.words[3].count, 1);
+    }
+
+    #[test]
+    fn top_words_new_sorts_by_count_and_truncates_to_requested_quantity() {
+        let input = text(&[
+            "rust rust rust rust",
+            "memory memory memory",
+            "safe safe",
+            "fast",
+        ]);
+
+        let top_words = TopWords::new(&input, 3);
+
+        assert_eq!(top_words.words.len(), 3);
+        assert_eq!(top_words.words[0].word, "rust");
+        assert_eq!(top_words.words[0].count, 4);
+        assert_eq!(top_words.words[1].word, "memory");
+        assert_eq!(top_words.words[1].count, 3);
+        assert_eq!(top_words.words[2].word, "safe");
+        assert_eq!(top_words.words[2].count, 2);
+    }
+
+    #[test]
+    fn top_words_print_results_formats_ranked_words() {
+        let top_words = TopWords {
+            words: vec![
+                TopWord {
+                    word: "rust".to_string(),
+                    count: 4,
+                },
+                TopWord {
+                    word: "memory".to_string(),
+                    count: 3,
+                },
+                TopWord {
+                    word: "safe".to_string(),
+                    count: 2,
+                },
+            ],
+        };
+
+        assert_eq!(
+            top_words.print_results(),
+            "1. rust: (4)\n2. memory: (3)\n3. safe: (2)"
+        );
+    }
+
+    #[test]
+    fn top_words_print_results_formats_single_word_without_trailing_newline() {
+        let top_words = TopWords {
+            words: vec![TopWord {
+                word: "rust".to_string(),
+                count: 1,
+            }],
+        };
+
+        assert_eq!(top_words.print_results(), "1. rust: (1)");
+    }
+
+    #[test]
+    fn top_words_print_results_returns_empty_string_for_no_words() {
+        let top_words = TopWords { words: Vec::new() };
+
+        assert_eq!(top_words.print_results(), "");
     }
 }

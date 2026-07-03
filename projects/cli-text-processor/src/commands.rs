@@ -1,6 +1,6 @@
 //! Commands for the text processor CLI.
 
-use crate::error::{ArgsError, ValidCommand};
+use crate::error::{ArgsError, InvalidParam, ValidCommand};
 use std::fmt::{self, Write};
 
 /// Represents a command for the text processor CLI.
@@ -85,6 +85,13 @@ impl Command {
             }),
             "top-words" if !no_options => {
                 let count = options[0].parse::<usize>()?;
+                if count == 0 {
+                    return Err(ArgsError::InvalidOption(
+                        ValidCommand("top-words".to_string()),
+                        InvalidParam("count must be greater than 0".to_string()),
+                    ));
+                }
+
                 Ok(Self {
                     cmd: CommandType::Top(count),
                     ..Command::default()
