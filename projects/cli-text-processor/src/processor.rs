@@ -36,6 +36,7 @@ pub fn process_text(file_name: Option<&str>, command: &Command) -> Result<String
         CommandType::Filter(pattern) => {
             Filtered::new(&text, pattern, command.case_sensitive).print_results()
         }
+        CommandType::Longest => LongestLine::new(&text).print_results(),
         _ => todo!(),
     };
 
@@ -209,6 +210,43 @@ impl Results for Filtered {
         }
 
         self.lines.join("\n")
+    }
+}
+
+#[derive(Debug)]
+struct LongestLine {
+    line: String,
+    length: usize,
+    line_number: usize,
+}
+
+impl LongestLine {
+    fn new(text: &[String]) -> Self {
+        text.iter()
+            .enumerate()
+            .max_by_key(|(_, line)| line.chars().count())
+            .map_or_else(
+                // note: shouldn't ever hit the default case as it is guarded against earlier in the program
+                || Self {
+                    line: String::new(),
+                    length: 0,
+                    line_number: 0,
+                },
+                |(line_number, line)| Self {
+                    line: line.clone(),
+                    length: line.chars().count(),
+                    line_number: line_number + 1,
+                },
+            )
+    }
+}
+
+impl Results for LongestLine {
+    fn print_results(&self) -> String {
+        format!(
+            "Longest line (line {}, {} chars):\n{}",
+            self.line_number, self.length, self.line
+        )
     }
 }
 
@@ -535,6 +573,42 @@ mod tests {
         assert_eq!(
             filtered.print_results(),
             "No lines matched the provided pattern"
+        );
+    }
+
+    #[test]
+    fn longest_line_new_selects_longest_line_with_one_based_line_number() {
+        let input = text(&["short", "éééé", "abcdef"]);
+
+        let longest_line = LongestLine::new(&input);
+
+        assert_eq!(longest_line.line, "abcdef");
+        assert_eq!(longest_line.length, 6);
+        assert_eq!(longest_line.line_number, 3);
+    }
+
+    #[test]
+    fn longest_line_new_returns_default_for_empty_input() {
+        let input = Vec::new();
+
+        let longest_line = LongestLine::new(&input);
+
+        assert_eq!(longest_line.line, "");
+        assert_eq!(longest_line.length, 0);
+        assert_eq!(longest_line.line_number, 0);
+    }
+
+    #[test]
+    fn longest_line_print_results_formats_longest_line_summary() {
+        let longest_line = LongestLine {
+            line: "the longest line in this input".to_string(),
+            length: 30,
+            line_number: 3,
+        };
+
+        assert_eq!(
+            longest_line.print_results(),
+            "Longest line (line 3, 30 chars):\nthe longest line in this input"
         );
     }
 }
