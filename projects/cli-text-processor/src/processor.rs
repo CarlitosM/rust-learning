@@ -37,6 +37,9 @@ pub fn process_text(file_name: Option<&str>, command: &Command) -> Result<String
             Filtered::new(&text, pattern, command.case_sensitive).print_results()
         }
         CommandType::Longest => LongestLine::new(&text).print_results(),
+        CommandType::Replace(pattern, replacement) => {
+            ReplaceWith::new(&text, pattern, replacement, command.case_sensitive).print_results()
+        }
         _ => todo!(),
     };
 
@@ -247,6 +250,47 @@ impl Results for LongestLine {
             "Longest line (line {}, {} chars):\n{}",
             self.line_number, self.length, self.line
         )
+    }
+}
+
+struct ReplaceWith {
+    replaced: Vec<String>,
+}
+
+impl ReplaceWith {
+    fn new(text: &[String], pattern: &str, replacement: &str, case_sensitive: bool) -> Self {
+        let replaced = text
+            .iter()
+            .map(|line| {
+                if case_sensitive {
+                    line.replace(pattern, replacement)
+                } else {
+                    ReplaceWith::case_insensitive_replace(line.as_str(), pattern, replacement)
+                }
+            })
+            .collect::<Vec<_>>();
+
+        Self { replaced }
+    }
+
+    fn case_insensitive_replace(line: &str, pattern: &str, replacement: &str) -> String {
+        if let Some(idx) = line.to_lowercase().find(pattern.to_lowercase().as_str()) {
+            let start = line[..idx].to_string() + replacement;
+            let end = ReplaceWith::case_insensitive_replace(
+                &line[idx + pattern.len()..],
+                pattern,
+                replacement,
+            );
+            start + end.as_str()
+        } else {
+            line.to_string()
+        }
+    }
+}
+
+impl Results for ReplaceWith {
+    fn print_results(&self) -> String {
+        self.replaced.join("\n")
     }
 }
 
@@ -610,5 +654,84 @@ mod tests {
             longest_line.print_results(),
             "Longest line (line 3, 30 chars):\nthe longest line in this input"
         );
+    }
+
+    #[test]
+    fn replace_with_new_replaces_all_case_sensitive_matches() {
+        let input = text(&["Rust is Rust", "rust is different"]);
+
+        let replace_with = ReplaceWith::new(&input, "Rust", "Go", true);
+
+        assert_eq!(replace_with.replaced.len(), 2);
+        assert_eq!(replace_with.replaced[0], "Go is Go");
+        assert_eq!(replace_with.replaced[1], "rust is different");
+    }
+
+    #[test]
+    fn replace_with_new_leaves_non_matching_lines_unchanged_when_case_sensitive() {
+        let input = text(&["alpha", "beta", "gamma"]);
+
+        let replace_with = ReplaceWith::new(&input, "delta", "omega", true);
+
+        assert_eq!(replace_with.replaced.len(), 3);
+        assert_eq!(replace_with.replaced[0], "alpha");
+        assert_eq!(replace_with.replaced[1], "beta");
+        assert_eq!(replace_with.replaced[2], "gamma");
+    }
+
+    #[test]
+    fn replace_with_new_replaces_all_case_insensitive_matches() {
+        let input = text(&["Rust rust RUST", "Trust Rust"]);
+
+        let replace_with = ReplaceWith::new(&input, "rust", "Go", false);
+
+        assert_eq!(replace_with.replaced.len(), 2);
+        assert_eq!(replace_with.replaced[0], "Go Go Go");
+        assert_eq!(replace_with.replaced[1], "TGo Go");
+    }
+
+    #[test]
+    fn replace_with_new_leaves_non_matching_lines_unchanged_when_case_insensitive() {
+        let input = text(&["alpha", "beta", "gamma"]);
+
+        let replace_with = ReplaceWith::new(&input, "delta", "omega", false);
+
+        assert_eq!(replace_with.replaced.len(), 3);
+        assert_eq!(replace_with.replaced[0], "alpha");
+        assert_eq!(replace_with.replaced[1], "beta");
+        assert_eq!(replace_with.replaced[2], "gamma");
+    }
+
+    #[test]
+    fn replace_with_print_results_formats_replaced_lines() {
+        let replace_with = ReplaceWith {
+            replaced: vec![
+                "Go is fast".to_string(),
+                "Learning Go takes practice".to_string(),
+            ],
+        };
+
+        assert_eq!(
+            replace_with.print_results(),
+            "Go is fast\nLearning Go takes practice"
+        );
+    }
+
+    #[test]
+    fn replace_with_print_results_formats_single_line_without_trailing_newline() {
+        let replace_with = ReplaceWith {
+            replaced: vec!["only line".to_string()],
+        };
+
+        assert_eq!(replace_with.print_results(), "only line");
+    }
+
+    #[test]
+    fn replace_with_print_results_returns_empty_string_for_no_lines() {
+        let replace_with = ReplaceWith {
+            replaced: Vec::new(),
+        };
+
+        assert_eq!(replace_with.print_results(), "");
     }
 }
