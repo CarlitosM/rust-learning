@@ -17,11 +17,11 @@ fn main() {
             let result = process_text(file_name.as_deref(), &command);
             match result {
                 Ok(result) => println!("{result}"),
-                Err(err) => eprintln!("Error: {err:?}"),
+                Err(err) => eprintln!("Error: {err}"),
             }
         }
         Err(err) => {
-            eprintln!("Error: {err:?}");
+            eprintln!("Error: {err}");
             println!("{}", get_config_help_msg(err));
         }
     }
