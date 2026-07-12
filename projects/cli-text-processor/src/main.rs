@@ -92,6 +92,7 @@ mod tests {
     use super::*;
     use crate::commands::CommandType;
     use crate::error::{ArgsError, InvalidParam, ValidCommand};
+    use std::assert_matches;
 
     fn args(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| value.to_string()).collect()
@@ -102,7 +103,7 @@ mod tests {
         let config = Config::new(&args(&["stats"])).unwrap();
 
         assert!(config.file_name.is_none());
-        assert!(matches!(config.command.cmd, CommandType::Stats));
+        assert_matches!(config.command.cmd, CommandType::Stats);
         assert!(!config.command.case_sensitive);
     }
 
@@ -111,7 +112,7 @@ mod tests {
         let config = Config::new(&args(&["input.txt", "longest-line"])).unwrap();
 
         assert_eq!(config.file_name, Some("input.txt".to_string()));
-        assert!(matches!(config.command.cmd, CommandType::Longest));
+        assert_matches!(config.command.cmd, CommandType::Longest);
     }
 
     #[test]
@@ -120,35 +121,35 @@ mod tests {
 
         assert!(config.file_name.is_none());
         assert!(!config.command.case_sensitive);
-        assert!(matches!(config.command.cmd, CommandType::Find(pattern) if pattern == "Rust"));
+        assert_matches!(config.command.cmd, CommandType::Find(pattern) if pattern == "Rust");
     }
 
     #[test]
     fn new_rejects_file_name_after_command() {
         let error = Config::new(&args(&["stats", "input.txt"])).unwrap_err();
 
-        assert!(matches!(error, ArgsError::Invalid));
+        assert_matches!(error, ArgsError::Invalid);
     }
 
     #[test]
     fn new_returns_command_parser_errors() {
         let error = Config::new(&args(&["find"])).unwrap_err();
 
-        assert!(matches!(error, ArgsError::MissingOption(command) if command.0 == "find"));
+        assert_matches!(error, ArgsError::MissingOption(command) if command.0 == "find");
     }
 
     #[test]
     fn new_rejects_empty_args() {
         let error = Config::new(&args(&[])).unwrap_err();
 
-        assert!(matches!(error, ArgsError::NoArgs));
+        assert_matches!(error, ArgsError::NoArgs);
     }
 
     #[test]
     fn new_rejects_file_name_without_command() {
         let error = Config::new(&args(&["input.txt"])).unwrap_err();
 
-        assert!(matches!(error, ArgsError::MissingCmd));
+        assert_matches!(error, ArgsError::MissingCmd);
     }
 
     #[test]

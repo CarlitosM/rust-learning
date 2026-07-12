@@ -162,6 +162,7 @@ pub fn get_help_all() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn command(cmd: &str, options: &[&str], flags: &[&str]) -> Result<Command, ArgsError> {
         Command::new(cmd, &options.to_vec(), &flags.to_vec())
@@ -171,7 +172,7 @@ mod tests {
     fn new_builds_stats_command() {
         let command = command("stats", &[], &[]).unwrap();
 
-        assert!(matches!(command.cmd, CommandType::Stats));
+        assert_matches!(command.cmd, CommandType::Stats);
         assert!(!command.case_sensitive);
     }
 
@@ -179,7 +180,7 @@ mod tests {
     fn new_builds_longest_line_command() {
         let command = command("longest-line", &[], &[]).unwrap();
 
-        assert!(matches!(command.cmd, CommandType::Longest));
+        assert_matches!(command.cmd, CommandType::Longest);
         assert!(!command.case_sensitive);
     }
 
@@ -187,7 +188,7 @@ mod tests {
     fn new_builds_unique_lines_command() {
         let command = command("unique-lines", &[], &[]).unwrap();
 
-        assert!(matches!(command.cmd, CommandType::Unique));
+        assert_matches!(command.cmd, CommandType::Unique);
         assert!(!command.case_sensitive);
     }
 
@@ -195,7 +196,7 @@ mod tests {
     fn new_builds_find_command_with_case_sensitive_default() {
         let command = command("find", &["rust"], &[]).unwrap();
 
-        assert!(matches!(command.cmd, CommandType::Find(pattern) if pattern == "rust"));
+        assert_matches!(command.cmd, CommandType::Find(pattern) if pattern == "rust");
         assert!(command.case_sensitive);
     }
 
@@ -203,7 +204,7 @@ mod tests {
     fn new_builds_find_command_with_ignore_case_flag() {
         let command = command("find", &["rust"], &["--ignore-case"]).unwrap();
 
-        assert!(matches!(command.cmd, CommandType::Find(pattern) if pattern == "rust"));
+        assert_matches!(command.cmd, CommandType::Find(pattern) if pattern == "rust");
         assert!(!command.case_sensitive);
     }
 
@@ -211,7 +212,7 @@ mod tests {
     fn new_builds_top_words_command() {
         let command = command("top-words", &["5"], &[]).unwrap();
 
-        assert!(matches!(command.cmd, CommandType::Top(count) if count == 5));
+        assert_matches!(command.cmd, CommandType::Top(count) if count == 5);
         assert!(!command.case_sensitive);
     }
 
@@ -219,7 +220,7 @@ mod tests {
     fn new_builds_filter_lines_command_with_ignore_case_flag() {
         let command = command("filter-lines", &["error"], &["--ignore-case"]).unwrap();
 
-        assert!(matches!(command.cmd, CommandType::Filter(pattern) if pattern == "error"));
+        assert_matches!(command.cmd, CommandType::Filter(pattern) if pattern == "error");
         assert!(!command.case_sensitive);
     }
 
@@ -227,8 +228,9 @@ mod tests {
     fn new_builds_replace_command() {
         let command = command("replace", &["old", "new"], &[]).unwrap();
 
-        assert!(
-            matches!(command.cmd, CommandType::Replace(pattern, replacement) if pattern == "old" && replacement == "new")
+        assert_matches!(
+            command.cmd,
+            CommandType::Replace(pattern, replacement) if pattern == "old" && replacement == "new"
         );
         assert!(!command.case_sensitive);
     }
@@ -237,7 +239,7 @@ mod tests {
     fn new_rejects_unknown_command() {
         let error = command("missing", &[], &[]).unwrap_err();
 
-        assert!(matches!(error, ArgsError::Invalid));
+        assert_matches!(error, ArgsError::Invalid);
     }
 
     #[test]
@@ -245,7 +247,7 @@ mod tests {
         for cmd in ["find", "top-words", "filter-lines", "replace"] {
             let error = command(cmd, &[], &[]).unwrap_err();
 
-            assert!(matches!(error, ArgsError::MissingOption(command) if command.0 == cmd));
+            assert_matches!(error, ArgsError::MissingOption(command) if command.0 == cmd);
         }
     }
 
@@ -253,14 +255,17 @@ mod tests {
     fn new_rejects_replace_with_only_one_option() {
         let error = command("replace", &["old"], &[]).unwrap_err();
 
-        assert!(matches!(error, ArgsError::MissingOption(command) if command.0 == "replace"));
+        assert_matches!(error, ArgsError::MissingOption(command) if command.0 == "replace");
     }
 
     #[test]
     fn new_rejects_invalid_top_words_count() {
         let error = command("top-words", &["five"], &[]).unwrap_err();
 
-        assert!(matches!(error, ArgsError::InvalidOption(command, param)
-                if command.0 == "top-words" && param.0.contains("invalid digit")));
+        assert_matches!(
+            error,
+            ArgsError::InvalidOption(command, param)
+                if command.0 == "top-words" && param.0.contains("invalid digit")
+        );
     }
 }
