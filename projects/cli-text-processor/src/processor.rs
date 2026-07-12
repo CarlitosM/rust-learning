@@ -274,17 +274,23 @@ impl ReplaceWith {
     }
 
     fn case_insensitive_replace(line: &str, pattern: &str, replacement: &str) -> String {
-        if let Some(idx) = line.to_lowercase().find(pattern.to_lowercase().as_str()) {
-            let start = line[..idx].to_string() + replacement;
-            let end = ReplaceWith::case_insensitive_replace(
-                &line[idx + pattern.len()..],
-                pattern,
-                replacement,
-            );
-            start + end.as_str()
-        } else {
-            line.to_string()
+        let lower_line = line.to_lowercase();
+        let lower_pattern = pattern.to_lowercase();
+        let pattern_len = pattern.len();
+
+        let mut result = String::new();
+        let mut rest = line;
+        let mut lower_rest = lower_line.as_str();
+
+        while let Some(idx) = lower_rest.find(lower_pattern.as_str()) {
+            result.push_str(&rest[..idx]);
+            result.push_str(replacement);
+            rest = &rest[idx + pattern_len..];
+            lower_rest = &lower_rest[idx + pattern_len..];
         }
+
+        result.push_str(rest);
+        result
     }
 }
 
