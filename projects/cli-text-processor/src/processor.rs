@@ -54,6 +54,7 @@ trait Results {
 struct Stats {
     line_count: usize,
     word_count: usize,
+    /// Total character count across all lines, excluding line-ending characters.
     char_count: usize,
     unique_words: usize,
 }
@@ -65,9 +66,10 @@ impl Stats {
         let mut distinct_words = HashSet::new();
 
         for line in text {
+            char_count += line.chars().count();
+
             line.split_whitespace().for_each(|word| {
                 word_count += 1;
-                char_count += word.chars().count();
                 distinct_words.insert(word);
             });
         }
@@ -160,10 +162,7 @@ impl TopWords {
 
         let mut words: Vec<_> = words
             .into_iter()
-            .map(|(word, count)| TopWord {
-                word: word.clone(),
-                count,
-            })
+            .map(|(word, count)| TopWord { word, count })
             .collect();
 
         words.sort_by_key(|b| std::cmp::Reverse(b.count));
@@ -344,7 +343,7 @@ mod tests {
 
         assert_eq!(stats.line_count, 2);
         assert_eq!(stats.word_count, 6);
-        assert_eq!(stats.char_count, 27);
+        assert_eq!(stats.char_count, 31);
         assert_eq!(stats.unique_words, 4);
     }
 
@@ -356,7 +355,7 @@ mod tests {
 
         assert_eq!(stats.line_count, 3);
         assert_eq!(stats.word_count, 0);
-        assert_eq!(stats.char_count, 0);
+        assert_eq!(stats.char_count, 4);
         assert_eq!(stats.unique_words, 0);
     }
 
