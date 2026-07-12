@@ -40,7 +40,7 @@ pub fn process_text(file_name: Option<&str>, command: &Command) -> Result<String
         CommandType::Replace(pattern, replacement) => {
             ReplaceWith::new(&text, pattern, replacement, command.case_sensitive).print_results()
         }
-        _ => todo!(),
+        CommandType::Unique => UniqueLines::new(&text).print_results(),
     };
 
     Ok(result)
@@ -291,6 +291,34 @@ impl ReplaceWith {
 impl Results for ReplaceWith {
     fn print_results(&self) -> String {
         self.replaced.join("\n")
+    }
+}
+
+struct UniqueLines {
+    lines: Vec<String>,
+}
+
+impl UniqueLines {
+    fn new(text: &[String]) -> Self {
+        let mut line_counts: HashMap<&str, usize> = HashMap::new();
+
+        for line in text {
+            *line_counts.entry(line.as_str()).or_default() += 1;
+        }
+
+        let lines = text
+            .iter()
+            .filter(|line| line_counts[line.as_str()] == 1)
+            .cloned()
+            .collect();
+
+        Self { lines }
+    }
+}
+
+impl Results for UniqueLines {
+    fn print_results(&self) -> String {
+        self.lines.join("\n")
     }
 }
 
@@ -733,5 +761,65 @@ mod tests {
         };
 
         assert_eq!(replace_with.print_results(), "");
+    }
+
+    #[test]
+    fn unique_lines_new_collects_only_lines_that_appear_once() {
+        let input = text(&["alpha", "beta", "alpha", "gamma", "beta", "delta"]);
+
+        let unique_lines = UniqueLines::new(&input);
+
+        assert_eq!(unique_lines.lines.len(), 2);
+        assert_eq!(unique_lines.lines[0], "gamma");
+        assert_eq!(unique_lines.lines[1], "delta");
+    }
+
+    #[test]
+    fn unique_lines_new_preserves_original_order() {
+        let input = text(&["third", "repeat", "first", "second", "repeat"]);
+
+        let unique_lines = UniqueLines::new(&input);
+
+        assert_eq!(unique_lines.lines, vec!["third", "first", "second"]);
+    }
+
+    #[test]
+    fn unique_lines_new_returns_empty_when_every_line_repeats() {
+        let input = text(&["alpha", "beta", "alpha", "beta"]);
+
+        let unique_lines = UniqueLines::new(&input);
+
+        assert!(unique_lines.lines.is_empty());
+    }
+
+    #[test]
+    fn unique_lines_print_results_formats_lines_without_trailing_newline() {
+        let unique_lines = UniqueLines {
+            lines: vec![
+                "first unique line".to_string(),
+                "second unique line".to_string(),
+            ],
+        };
+
+        assert_eq!(
+            unique_lines.print_results(),
+            "first unique line\nsecond unique line"
+        );
+    }
+
+    #[test]
+    fn unique_lines_print_results_formats_single_line_without_trailing_newline() {
+        let unique_lines = UniqueLines {
+            lines: vec!["only unique line".to_string()],
+        };
+
+        assert_eq!(unique_lines.print_results(), "only unique line");
+    }
+
+    #[test]
+    fn unique_lines_print_results_returns_empty_string_for_no_lines() {
+        let unique_lines = UniqueLines { lines: Vec::new() };
+
+        assert_eq!(unique_lines.print_results(), "");
     }
 }
