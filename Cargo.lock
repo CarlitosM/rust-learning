@@ -29,3 +29,7 @@ version = "0.1.0"
 [[package]]
 name = "week-06-enums"
 version = "0.1.0"
+
+[[package]]
+name = "week-08-smart-pointers"
+version = "0.1.0"
